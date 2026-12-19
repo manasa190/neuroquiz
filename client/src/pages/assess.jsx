@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { mixedQuestions } from "../assets/dataset/quiz-data.js";
 import api from "../lib/api";
 import jsPDF from "jspdf";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useStudyContext } from "../components/StudyToolsContext.jsx";
 
 const Assess = () => {
   const [currentQuestion, setCurrentQuestion] = useState(null);
@@ -13,12 +14,18 @@ const Assess = () => {
   const [questionHistory, setQuestionHistory] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [testEnded, setTestEnded] = useState(false);
+  useStudyContext({ mode: showResults ? "practice" : "assessment", question: showResults ? null : currentQuestion });
   const [testQuestions, setTestQuestions] = useState([]);
   const [submitted, setSubmitted] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
   const { user } = useAuth();
 
   const [currentQuestionTime, setCurrentQuestionTime] = useState(0);
+  const testInitialized = useRef(false);
+  const generateTestQuestionsRef = useRef(null);
+  const [postError, setPostError] = useState("");
+  const [savedId, setSavedId] = useState("");
+  const resultSubmissionStarted = useRef(false);
 
   const testConfig = {
     very_easy: 8,
@@ -26,6 +33,40 @@ const Assess = () => {
     moderate: 8,
     difficult: 7,
   };
+
+  useEffect(() => {
+    if (!showResults || submitted || resultSubmissionStarted.current) return undefined;
+    resultSubmissionStarted.current = true;
+    let active = true;
+    const totalQuestions = questionHistory.length;
+    const correctAnswers = questionHistory.filter((question) => question.isCorrect).length;
+    const totalTime = questionHistory.reduce((sum, question) => sum + question.timeTaken, 0);
+    const averageTime = totalQuestions > 0 ? totalTime / totalQuestions : 0;
+
+    const postResult = async () => {
+      try {
+        const { data } = await api.post("/api/results", {
+          totalQuestions,
+          correct: correctAnswers,
+          wrong: Math.max(0, totalQuestions - correctAnswers),
+          avgTimeSec: Number((averageTime / 1000).toFixed(2)),
+          questions: questionHistory,
+        });
+        if (active) {
+          setSavedId(data?.result?._id || "");
+          setPostError("");
+        }
+      } catch (err) {
+        if (active) setPostError(err?.response?.data?.message || "Failed to save result");
+      } finally {
+        if (active) setSubmitted(true);
+      }
+    };
+    void postResult();
+    return () => {
+      active = false;
+    };
+  }, [showResults, submitted, questionHistory]);
 
   useEffect(() => {
     let interval = null;
@@ -38,12 +79,6 @@ const Assess = () => {
       if (interval) clearInterval(interval);
     };
   }, [questionStartTime, isAnswered, testEnded]);
-
-  useEffect(() => {
-    if (!testEnded) {
-      generateTestQuestions();
-    }
-  }, []);
 
   const formatTime = (milliseconds) => {
     const seconds = Math.floor(milliseconds / 1000);
@@ -116,6 +151,13 @@ const Assess = () => {
       alert("Failed to generate test. Please check console for details.");
     }
   };
+
+  generateTestQuestionsRef.current = generateTestQuestions;
+  useEffect(() => {
+    if (testInitialized.current || testEnded) return;
+    testInitialized.current = true;
+    generateTestQuestionsRef.current();
+  }, [testEnded]);
 
   const handleAnswerSelect = (answerIndex) => {
     if (isAnswered) return;
@@ -222,39 +264,6 @@ const Assess = () => {
     const correctAnswers = questionHistory.filter((q) => q.isCorrect).length;
     const totalTime = questionHistory.reduce((sum, q) => sum + q.timeTaken, 0);
     const averageTime = totalQuestions > 0 ? totalTime / totalQuestions : 0;
-    const [postError, setPostError] = useState("");
-    const [savedId, setSavedId] = useState("");
-
-    useEffect(() => {
-      const postOnce = async () => {
-        if (submitted) return;
-        try {
-          const { data } = await api.post(
-            "https://quiz-mu-dun.vercel.app/api/results",
-            {
-              totalQuestions,
-              correct: correctAnswers,
-              wrong: Math.max(0, totalQuestions - correctAnswers),
-              avgTimeSec: Number((averageTime / 1000).toFixed(2)),
-              questions: questionHistory,
-            }
-          );
-          setSavedId(data?.result?._id || "");
-          setPostError("");
-        } catch (err) {
-          setPostError(err?.response?.data?.message || "Failed to save result");
-        } finally {
-          setSubmitted(true);
-        }
-      };
-      postOnce();
-    }, [
-      submitted,
-      totalQuestions,
-      correctAnswers,
-      averageTime,
-      questionHistory,
-    ]);
 
     const accuracy = (correctAnswers / totalQuestions) * 100;
 

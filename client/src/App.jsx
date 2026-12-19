@@ -1,27 +1,58 @@
 import "./App.css";
 import { Routes, Route } from "react-router-dom";
-import Homepage from "./pages/Homepage";
-import Assessment from "./pages/assessment";
-import Auth from "./pages/auth";
-import Practice from "./pages/practice";
+import { lazy, Suspense } from "react";
 import ProtectedRoute from "./pages/ProtectedRoute";
-import Logout from "./pages/Logout.jsx";
-import Profile from "./pages/Profile.jsx";
-import Results from "./pages/Results.jsx";
-import ResultDetail from "./pages/ResultDetail.jsx";
-import MixedPractice from "./pages/MixedPractice.jsx";
-import DifficultPractice from "./pages/DifficultPractice.jsx";
-import AssessmentSelection from "./pages/AssessmentSelection.jsx";
-import AdaptiveAssess from "./pages/AdaptiveAssess.jsx";
+import LevelLayout from "./components/LevelLayout.jsx";
+
+const Homepage = lazy(() => import("./pages/Homepage"));
+const Assessment = lazy(() => import("./pages/assessment"));
+const Auth = lazy(() => import("./pages/auth"));
+const Practice = lazy(() => import("./pages/practice"));
+const Logout = lazy(() => import("./pages/Logout.jsx"));
+const Profile = lazy(() => import("./pages/Profile.jsx"));
+const Results = lazy(() => import("./pages/Results.jsx"));
+const ResultDetail = lazy(() => import("./pages/ResultDetail.jsx"));
+const MixedPractice = lazy(() => import("./pages/MixedPractice.jsx"));
+const DifficultPractice = lazy(() => import("./pages/DifficultPractice.jsx"));
+const AssessmentSelection = lazy(() => import("./pages/AssessmentSelection.jsx"));
+const AdaptiveAssess = lazy(() => import("./pages/AdaptiveAssess.jsx"));
+const UpscHub = lazy(() => import("./pages/UpscHub.jsx"));
+const UpscPractice = lazy(() => import("./pages/UpscPractice.jsx"));
+const DailyChallenge = lazy(() => import("./pages/DailyChallenge.jsx"));
+const SyllabusTracker = lazy(() => import("./pages/SyllabusTracker.jsx"));
+const Resources = lazy(() => import("./pages/Resources.jsx"));
+const UpscAssessment = lazy(() => import("./pages/UpscAssessment.jsx"));
+const LevelSelect = lazy(() => import("./pages/LevelSelect.jsx"));
+const StudyTools = lazy(() => import("./components/StudyTools.jsx"));
+const SoulSync = lazy(() => import("./pages/SoulSync.jsx"));
 
 function App() {
   return (
+    <>
+    <Suspense fallback={<div className="grid min-h-screen place-items-center text-sm text-slate-500" role="status">Loading NeuroQuiz…</div>}>
     <Routes>
       {/* Auth Page (always accessible) */}
       <Route path="/user/auth" element={<Auth />} />
       <Route path="/logout" element={<Logout />} />
 
-      {/* Protected Routes */}
+      {/* Level picker (shown right after login) */}
+      <Route
+        path="/level"
+        element={
+          <ProtectedRoute skipLevel>
+            <LevelSelect />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Protected Routes: all share the themed layout (navbar + level theme) */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <LevelLayout />
+          </ProtectedRoute>
+        }
+      >
       <Route
         path="/"
         element={
@@ -33,7 +64,7 @@ function App() {
       <Route
         path="/assessment/selection"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <AssessmentSelection />
             {/* <Assessment /> */}
           </ProtectedRoute>
@@ -42,7 +73,7 @@ function App() {
       <Route
         path="/traditional/assessment"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <Assessment />
           </ProtectedRoute>
         }
@@ -50,7 +81,7 @@ function App() {
       <Route
         path="/adaptive/assessment"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <AdaptiveAssess />
           </ProtectedRoute>
         }
@@ -58,7 +89,7 @@ function App() {
       <Route
         path="/practice"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <Practice />
           </ProtectedRoute>
         }
@@ -90,7 +121,7 @@ function App() {
       <Route
         path="/mixedpractice"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <MixedPractice />
           </ProtectedRoute>
         }
@@ -98,12 +129,68 @@ function App() {
       <Route
         path="/difficultpractice"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute level="foundation">
             <DifficultPractice />
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/upsc"
+        element={
+          <ProtectedRoute level="upsc">
+            <UpscHub />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upsc/assessment"
+        element={
+          <ProtectedRoute level="upsc">
+            <UpscAssessment />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upsc/practice"
+        element={
+          <ProtectedRoute level="upsc">
+            <UpscPractice />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upsc/daily"
+        element={
+          <ProtectedRoute level="upsc">
+            <DailyChallenge />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upsc/syllabus"
+        element={
+          <ProtectedRoute level="upsc">
+            <SyllabusTracker />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/resources"
+        element={
+          <ProtectedRoute>
+            <Resources />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/soulsync"
+        element={<SoulSync />}
+      />
+      </Route>
     </Routes>
+    <StudyTools />
+    </Suspense>
+    </>
   );
 }
 

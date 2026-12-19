@@ -1,6 +1,9 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Lottie } from "lottie-react";
+import { useLevel } from "../context/LevelContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import brainAnimation from "../assets/brain-logo.json";
 import {
   Eye,
   EyeOff,
@@ -8,14 +11,14 @@ import {
   Lock,
   User,
   ArrowRight,
-  Brain,
   Sparkles,
   Check,
 } from "lucide-react";
+import { HackerBackground } from "../components/HackerBackground.jsx";
 
 export default function Auth() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { clearLevel } = useLevel();
   const { login, register, loading, error, clearError } = useAuth();
 
   const [isLogin, setIsLogin] = useState(true);
@@ -28,31 +31,6 @@ export default function Auth() {
     password: "",
     confirmPassword: "",
   });
-  const [particles, setParticles] = useState([]);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    // Create floating particles
-    const particleArray = Array.from({ length: 30 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: Math.random() * 4 + 2,
-      speed: Math.random() * 2 + 1,
-      opacity: Math.random() * 0.3 + 0.1,
-    }));
-    setParticles(particleArray);
-
-    const handleMouseMove = (e) => {
-      setMousePos({
-        x: (e.clientX / window.innerWidth) * 100,
-        y: (e.clientY / window.innerHeight) * 100,
-      });
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
 
   const handleInputChange = (e) => {
     if (error) clearError();
@@ -69,103 +47,64 @@ export default function Auth() {
       return;
     }
     try {
-      const redirectTo = location.state?.from?.pathname || "/";
+      const redirectTo = "/level"; // always pick a level first
       if (isLogin) {
         await login({ email: formData.email, password: formData.password });
       } else {
         await register({ name: formData.name, gender: formData.gender, email: formData.email, password: formData.password });
       }
+      clearLevel();
       navigate(redirectTo, { replace: true });
-    } catch (_) {
+    } catch {
       // error is managed in context state; optionally show toast here
     }
   };
 
   return (
-    <div className="min-h-screen bg-#f9fafb relative overflow-hidden flex items-center justify-center p-4">
-      {/* Animated Background */}
-      <div className="absolute inset-0">
-        {/* Gradient mesh */}
-        <div
-          className="absolute inset-0 opacity-20"
-          style={{
-            background: `radial-gradient(circle at ${mousePos.x}% ${
-              mousePos.y
-              // }%, #6366f1 0%, transparent 50%),
-            }%, #3b82f6 0%, transparent 50%),
-                        radial-gradient(circle at ${100 - mousePos.x}% ${
-              100 - mousePos.y
-              // }%, #8b5cf6 0%, transparent 50%)`,
-            }%, #14b8a6 0%, transparent 50%)`,
-          }}
-        />
-
-        {/* Floating particles */}
-        {particles.map((particle) => (
-          <div
-            key={particle.id}
-            className="absolute rounded-full bg-white animate-float"
-            style={{
-              left: `${particle.x}%`,
-              top: `${particle.y}%`,
-              width: `${particle.size}px`,
-              height: `${particle.size}px`,
-              opacity: particle.opacity,
-              animationDuration: `${particle.speed + 3}s`,
-              animationDelay: `${particle.id * 0.1}s`,
-            }}
-          />
-        ))}
-      </div>
-
+    <div className="min-h-screen bg-[#05070c] relative overflow-hidden flex items-center justify-center p-4">
+      <HackerBackground className="absolute inset-0 z-0" />
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-4xl">
-        <div className="grid lg:grid-cols-2 gap-8 items-center">
-          {/* Left Side - Branding */}
-          <div className="hidden lg:block text-center">
-            <div className="mb-8">
-              {/* <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-blue-500 to-teal-600 rounded-3xl mb-6 transform rotate-12 hover:rotate-0 transition-transform duration-500">
-                <Brain className="w-12 h-12 text-white" />
-              </div> */}
-              <h1 className="text-5xl font-bold text-zinc mb-4">NeuroQuiz</h1>
-              <p className="text-xl text-black-300 leading-relaxed">
-                Transform your learning journey with AI-powered adaptive
-                intelligence
+      <div className="relative z-10 w-full max-w-5xl mx-auto grid lg:grid-cols-[1fr_420px] gap-10 items-center">
+          {/* NeuroQuiz Brand */}
+          <div className="hidden lg:block text-white px-6">
+            <div className="mb-7">
+              <div aria-hidden="true" className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#69e3a4]/30 bg-[#69e3a4]/10 shadow-[0_0_30px_rgba(105,227,164,.12)]">
+                <Lottie
+                  src={brainAnimation}
+                  loop
+                  autoplay
+                  className="h-12 w-12 [filter:hue-rotate(-60deg)_saturate(1.3)_brightness(1.25)]"
+                />
+              </div>
+              <h1 className="text-5xl font-bold tracking-tight">NeuroQuiz</h1>
+              <p className="mt-4 max-w-md text-lg leading-8 text-slate-300">
+                Transform your learning journey with AI-powered adaptive intelligence.
               </p>
             </div>
 
-            {/* Features */}
-            <div className="space-y-4 text-left max-w-sm mx-auto">
-              {[
-                "Personalized learning paths",
-                "Real-time progress tracking",
-                "AI-powered recommendations",
-                "Interactive problem solving",
-              ].map((feature, index) => (
-                <div
-                  key={index}
-                  className="flex items-center gap-3 text-black-300"
-                >
-                  <div className="w-6 h-6 bg-gradient-to-r from-blue-500 to-teal-600 rounded-full flex items-center justify-center flex-shrink-0">
-                    <Check className="w-3 h-3 text-white" />
+            <div className="space-y-3">
+              {["Personalized learning paths", "Real-time progress tracking", "AI-powered recommendations", "Interactive problem solving"].map((feature) => (
+                <div key={feature} className="flex items-center gap-3 text-slate-200">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#69e3a4]/25 bg-[#69e3a4]/10">
+                    <Check className="h-3.5 w-3.5 text-[#69e3a4]" />
                   </div>
-                  <span>{feature}</span>
+                  <span className="text-sm font-medium">{feature}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Right Side - Auth Form */}
-          <div className="w-full max-w-md mx-auto">
-            <div className="bg-white backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl mt-8 mb-4">
+          {/* Auth Form */}
+          <div className="w-full max-w-md mx-auto lg:mx-0">
+            <div className="bg-[#07110d]/90 backdrop-blur-xl border border-[#69e3a4]/20 rounded-3xl p-8 shadow-[0_24px_80px_rgba(0,0,0,.55),0_0_35px_rgba(105,227,164,.08)] mt-8 mb-4">
               {/* Toggle Buttons */}
-              <div className="flex bg-white/5 rounded-2xl p-1 mb-8">
+              <div className="flex bg-black/30 border border-[#69e3a4]/10 rounded-2xl p-1 mb-8">
                 <button
                   onClick={() => setIsLogin(true)}
                   className={`flex-1 py-3 px-6 rounded-xl font-semibold transition-all duration-300 ${
                     isLogin
-                      ? "bg-gradient-to-r from-blue-500 to-teal-600 text-white shadow-lg"
-                      : "text-black-400 hover:text-blue-500"
+                      ? "bg-gradient-to-r from-[#43a875] to-[#69e3a4] text-[#06110b] shadow-[0_8px_24px_rgba(105,227,164,.18)]"
+                      : "text-slate-400 hover:text-[#69e3a4]"
                   }`}
                 >
                   Login
@@ -174,8 +113,8 @@ export default function Auth() {
                   onClick={() => setIsLogin(false)}
                   className={`flex-1 py-3 px-6 rounded-xl font-semibold transition-all duration-300 ${
                     !isLogin
-                      ? "bg-gradient-to-r from-blue-500 to-teal-600 text-white shadow-lg"
-                      : "text-black-400 hover:text-blue-500"
+                      ? "bg-gradient-to-r from-[#43a875] to-[#69e3a4] text-[#06110b] shadow-[0_8px_24px_rgba(105,227,164,.18)]"
+                      : "text-slate-400 hover:text-[#69e3a4]"
                   }`}
                 >
                   Register
@@ -184,10 +123,10 @@ export default function Auth() {
 
               {/* Form Header */}
               <div className="text-center mb-8">
-                <h2 className="text-3xl font-bold text-zinc mb-2">
+                <h2 className="text-3xl font-bold text-white mb-2">
                   {isLogin ? "Welcome Back!" : "Join NeuroQuiz"}
                 </h2>
-                <p className="text-black-400">
+                <p className="text-slate-400">
                   {isLogin
                     ? "Continue your learning journey"
                     : "Start your intelligent learning adventure"}
@@ -199,17 +138,17 @@ export default function Auth() {
                 {/* Name Field - Only for Register */}
                 {!isLogin && (
                   <div className="group">
-                    <label className="block text-sm font-medium text-black-300 mb-2">
+                    <label className="block text-sm font-medium text-slate-300 mb-2">
                       Full Name
                     </label>
                     <div className="relative">
-                      <User className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-black-400 group-focus-within:text-blue-400 transition-colors" />
+                      <User className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-[#69e3a4] transition-colors" />
                       <input
                         type="text"
                         name="name"
                         value={formData.name}
                         onChange={handleInputChange}
-                        className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-zinc-700 placeholder-gray-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 focus:outline-none transition-all duration-300"
+                        className="w-full pl-12 pr-4 py-4 bg-black/20 border border-[#69e3a4]/15 rounded-xl text-white placeholder-slate-500 focus:border-[#69e3a4] focus:ring-2 focus:ring-[#69e3a4]/20 focus:outline-none transition-all duration-300"
                         placeholder="Enter your full name"
                         required
                       />
@@ -220,14 +159,14 @@ export default function Auth() {
                 {/* Gender Field - Only for Register */}
                 {!isLogin && (
                   <div className="group">
-                    <label className="block text-sm font-medium text-black-300 mb-2">
+                    <label className="block text-sm font-medium text-slate-300 mb-2">
                       Gender
                     </label>
                     <select
                       name="gender"
                       value={formData.gender || ""}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-zinc-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 focus:outline-none transition-all duration-300"
+                      className="w-full px-4 py-3 bg-black/20 border border-[#69e3a4]/15 rounded-xl text-white focus:border-[#69e3a4] focus:ring-2 focus:ring-[#69e3a4]/20 focus:outline-none transition-all duration-300"
                       required
                     >
                       <option value="">Select gender</option>
@@ -240,17 +179,17 @@ export default function Auth() {
 
                 {/* Email Field */}
                 <div className="group">
-                  <label className="block text-sm font-medium text-black-300 mb-2">
+                  <label className="block text-sm font-medium text-slate-300 mb-2">
                     Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-black-400 group-focus-within:text-blue-400 transition-colors" />
+                    <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-[#69e3a4] transition-colors" />
                     <input
                       type="email"
                       name="email"
                       value={formData.email}
                       onChange={handleInputChange}
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-zinc-700 placeholder-gray-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 focus:outline-none transition-all duration-300"
+                      className="w-full pl-12 pr-4 py-4 bg-black/20 border border-[#69e3a4]/15 rounded-xl text-white placeholder-slate-500 focus:border-[#69e3a4] focus:ring-2 focus:ring-[#69e3a4]/20 focus:outline-none transition-all duration-300"
                       placeholder="Enter your email"
                       required
                     />
@@ -259,24 +198,24 @@ export default function Auth() {
 
                 {/* Password Field */}
                 <div className="group">
-                  <label className="block text-sm font-medium text-black-300 mb-2">
+                  <label className="block text-sm font-medium text-slate-300 mb-2">
                     Password
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-black-400 group-focus-within:text-blue-400 transition-colors" />
+                    <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-[#69e3a4] transition-colors" />
                     <input
                       type={showPassword ? "text" : "password"}
                       name="password"
                       value={formData.password}
                       onChange={handleInputChange}
-                      className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-zinc-800 placeholder-gray-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 focus:outline-none transition-all duration-300"
+                      className="w-full pl-12 pr-12 py-4 bg-black/20 border border-[#69e3a4]/15 rounded-xl text-white placeholder-slate-500 focus:border-[#69e3a4] focus:ring-2 focus:ring-[#69e3a4]/20 focus:outline-none transition-all duration-300"
                       placeholder="Enter your password"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-black-400 hover:text-blue-400 transition-colors"
+                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-500 hover:text-[#69e3a4] transition-colors"
                     >
                       {showPassword ? (
                         <EyeOff className="w-5 h-5" />
@@ -290,17 +229,17 @@ export default function Auth() {
                 {/* Confirm Password Field - Only for Register */}
                 {!isLogin && (
                   <div className="group">
-                    <label className="block text-sm font-medium text-black-300 mb-2">
+                    <label className="block text-sm font-medium text-slate-300 mb-2">
                       Confirm Password
                     </label>
                     <div className="relative">
-                      <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-black-400 group-focus-within:text-blue-400 transition-colors" />
+                      <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-[#69e3a4] transition-colors" />
                       <input
                         type={showConfirmPassword ? "text" : "password"}
                         name="confirmPassword"
                         value={formData.confirmPassword}
                         onChange={handleInputChange}
-                        className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-zinc-800 placeholder-gray-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20 focus:outline-none transition-all duration-300"
+                        className="w-full pl-12 pr-12 py-4 bg-black/20 border border-[#69e3a4]/15 rounded-xl text-white placeholder-slate-500 focus:border-[#69e3a4] focus:ring-2 focus:ring-[#69e3a4]/20 focus:outline-none transition-all duration-300"
                         placeholder="Confirm your password"
                         required
                       />
@@ -309,7 +248,7 @@ export default function Auth() {
                         onClick={() =>
                           setShowConfirmPassword(!showConfirmPassword)
                         }
-                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-black-400 hover:text-blue-400 transition-colors"
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-500 hover:text-[#69e3a4] transition-colors"
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="w-5 h-5" />
@@ -327,39 +266,18 @@ export default function Auth() {
                     <label className="flex items-center">
                       <input
                         type="checkbox"
-                        className="w-4 h-4 text-blue-500 bg-white/5 border-white/10 rounded focus:ring-blue-400 focus:ring-2"
+                        className="w-4 h-4 accent-[#69e3a4] bg-black/20 border-[#69e3a4]/30 rounded focus:ring-[#69e3a4] focus:ring-2"
                       />
-                      <span className="ml-2 text-sm text-black-300">
+                      <span className="ml-2 text-sm text-slate-300">
                         Remember me
                       </span>
                     </label>
                     {/* <a
                       href="#"
-                      className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
+                      className="text-sm text-[#69e3a4] hover:text-[#b4f5d2] transition-colors"
                     >
                       Forgot password?
                     </a> */}
-                  </div>
-                )}
-
-                {/* Terms for Register */}
-                {!isLogin && (
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 text-blue-500 bg-white/5 border-white/10 rounded focus:ring-blue-400 focus:ring-2 mt-0.5"
-                      required
-                    />
-                    <span className="text-sm text-black-300">
-                      I agree to the{" "}
-                      <a href="#" className="text-blue-400 hover:text-blue-300">
-                        Terms of Service
-                      </a>{" "}
-                      and{" "}
-                      <a href="#" className="text-blue-400 hover:text-blue-300">
-                        Privacy Policy
-                      </a>
-                    </span>
                   </div>
                 )}
 
@@ -373,7 +291,7 @@ export default function Auth() {
               <button
                 type="submit"
                 disabled={loading}
-                className="group w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-teal-600 text-white font-semibold rounded-xl hover:shadow-xl hover:shadow-blue-500/25 transform hover:scale-[1.02] transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-60"
+                className="group w-full py-4 px-6 bg-gradient-to-r from-[#43a875] to-[#69e3a4] text-[#06110b] font-semibold rounded-xl hover:shadow-xl hover:shadow-[#69e3a4]/25 transform hover:scale-[1.02] transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-60"
               >
                 <span>{loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}</span>
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -381,13 +299,13 @@ export default function Auth() {
               </form>
 
               {/* Footer */}
-              <div className="text-center mt-8 text-black-400">
+              <div className="text-center mt-8 text-slate-400">
                 {isLogin ? (
                   <span>
                     Don't have an account?{" "}
                     <button
                       onClick={() => setIsLogin(false)}
-                      className="text-blue-400 hover:text-blue-300 font-semibold transition-colors"
+                      className="text-[#69e3a4] hover:text-[#b4f5d2] font-semibold transition-colors"
                     >
                       Sign up
                     </button>
@@ -397,7 +315,7 @@ export default function Auth() {
                     Already have an account?{" "}
                     <button
                       onClick={() => setIsLogin(true)}
-                      className="text-blue-400 hover:text-blue-300 font-semibold transition-colors"
+                      className="text-[#69e3a4] hover:text-[#b4f5d2] font-semibold transition-colors"
                     >
                       Sign in
                     </button>
@@ -405,12 +323,11 @@ export default function Auth() {
                 )}
               </div>
             </div>
-          </div>
         </div>
       </div>
 
       {/* Custom CSS for floating animation */}
-      <style jsx>{`
+      <style>{`
         @keyframes float {
           0%,
           100% {

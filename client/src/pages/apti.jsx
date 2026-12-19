@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { mixedQuestions } from "../assets/dataset/quiz-data.js";
 import mygif from "../assets/images/firework.gif";
+import { useStudyContext } from "../components/StudyToolsContext.jsx";
 
 const Apti = () => {
   const [currentQuestion, setCurrentQuestion] = useState(null);
@@ -21,14 +22,16 @@ const Apti = () => {
   const [questionHistory, setQuestionHistory] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [practiceEnded, setPracticeEnded] = useState(false);
+  useStudyContext({ mode: "practice", question: showResults ? null : currentQuestion });
 
   const shakeRef = useRef(null);
   const burstRef = useRef(null);
   const flashRef = useRef(null);
-  const flyingTextRef = useRef(null);
 
   const [currentQuestionTime, setCurrentQuestionTime] = useState(0);
 
+  const initialQuestionLoaded = useRef(false);
+  const loadNextQuestionRef = useRef(null);
   useEffect(() => {
     let interval = null;
     if (questionStartTime && !isAnswered && !practiceEnded) {
@@ -40,12 +43,6 @@ const Apti = () => {
       if (interval) clearInterval(interval);
     };
   }, [questionStartTime, isAnswered, practiceEnded]);
-
-  useEffect(() => {
-    if (!practiceEnded) {
-      loadNextQuestion();
-    }
-  }, []);
 
   const formatTime = (milliseconds) => {
     const seconds = Math.floor(milliseconds / 1000);
@@ -111,6 +108,13 @@ const Apti = () => {
     setQuestionStartTime(Date.now());
     setCurrentQuestionTime(0);
   };
+
+  loadNextQuestionRef.current = loadNextQuestion;
+  useEffect(() => {
+    if (initialQuestionLoaded.current || practiceEnded) return;
+    initialQuestionLoaded.current = true;
+    loadNextQuestionRef.current();
+  }, [practiceEnded]);
 
   const handleAnswerSelect = (answerIndex) => {
     if (isAnswered) return;
@@ -188,21 +192,6 @@ const Apti = () => {
           flashRef.current.className = "screen-flash";
         }
       }, 500);
-    }
-  };
-
-  const triggerFlyingText = (text, type) => {
-    if (flyingTextRef.current) {
-      flyingTextRef.current.textContent = text;
-      flyingTextRef.current.className = `flying-text ${
-        type === "success" ? "text-success" : "text-error"
-      }`;
-      flyingTextRef.current.style.display = "block";
-      setTimeout(() => {
-        if (flyingTextRef.current) {
-          flyingTextRef.current.style.display = "none";
-        }
-      }, 4000);
     }
   };
 
@@ -519,12 +508,6 @@ const Apti = () => {
         style={{ display: "none" }}
       ></div>
 
-      <div
-        ref={flyingTextRef}
-        className="flying-text"
-        style={{ display: "none" }}
-      ></div>
-
       <div className="flex flex-col lg:flex-row min-h-screen">
         {/* Left Sidebar - Desktop */}
         <div className="hidden lg:flex lg:w-80 bg-white shadow-lg p-6 flex-col border-r border-gray-200">
@@ -735,7 +718,7 @@ const Apti = () => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         @keyframes shake-wrong {
           0%, 100% { transform: translateX(0); }
           10% { transform: translateX(-15px); }

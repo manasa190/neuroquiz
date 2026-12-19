@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import api from "../lib/api";
 
 const AuthContext = createContext(null);
@@ -9,42 +9,51 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const clearError = () => setError("");
+  const clearError = useCallback(() => setError(""), []);
 
-  // On mount: if token exists, fetch current user
+  // Verify the token on mount and whenever authentication state changes.
   useEffect(() => {
+    let active = true;
     const init = async () => {
       try {
         if (token) {
-          const { data } = await api.get("https://quiz-mu-dun.vercel.app/api/auth/me");
-          setUser(data.user);
+          const { data } = await api.get("/api/auth/me");
+          if (active) setUser(data.user);
         } else {
-          setUser(null);
+          if (active) setUser(null);
         }
       } catch (err) {
-        // token invalid/expired
-        localStorage.removeItem("token");
-        setToken(null);
-        setUser(null);
+        if (err?.response?.status === 401) {
+          localStorage.removeItem("token");
+          if (active) {
+            setToken(null);
+            setUser(null);
+          }
+        } else if (active) {
+          setError("Could not verify your session. Check your connection and try again.");
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    init();
-  }, []); // run once on mount
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
-  const handleAuthResponse = ({ token: jwt, user }) => {
+  const handleAuthResponse = useCallback(({ token: jwt, user }) => {
     localStorage.setItem("token", jwt);
     setToken(jwt);
     setUser(user);
     setError("");
-  };
+  }, []);
 
-  const login = async ({ email, password }) => {
+  const login = useCallback(async ({ email, password }) => {
     setLoading(true);
     setError("");
     try {
-      const { data } = await api.post("https://quiz-mu-dun.vercel.app/api/auth/login", { email, password });
+      const { data } = await api.post("/api/auth/login", { email, password });
       handleAuthResponse(data);
     } catch (err) {
       const msg = err?.response?.data?.message || "Login failed";
@@ -53,13 +62,13 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleAuthResponse]);
 
-  const register = async ({ name, gender, email, password }) => {
+  const register = useCallback(async ({ name, gender, email, password }) => {
     setLoading(true);
     setError("");
     try {
-      const { data } = await api.post("https://quiz-mu-dun.vercel.app/api/auth/register", { name, gender, email, password });
+      const { data } = await api.post("/api/auth/register", { name, gender, email, password });
       handleAuthResponse(data);
     } catch (err) {
       const msg = err?.response?.data?.message || "Registration failed";
@@ -68,30 +77,29 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleAuthResponse]);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem("token");
     setToken(null);
     setUser(null);
     setError("");
-  };
+  }, []);
 
-  const updateProfile = async ({ name, email }) => {
-    setLoading(true);
+  // NOTE: no global `loading` toggle here, otherwise ProtectedRoute would
+  // unmount the page (and lose form state) while the profile is saving.
+  const updateProfile = useCallback(async (fields) => {
     setError("");
     try {
-      const { data } = await api.put("/api/user/profile", { name, email });
+      const { data } = await api.put("/api/user/profile", fields);
       setUser(data.user);
       return data.user;
     } catch (err) {
       const msg = err?.response?.data?.message || "Update failed";
       setError(msg);
       throw err;
-    } finally {
-      setLoading(false);
     }
-  };
+  }, []);
 
   const value = useMemo(() => ({
     token,
@@ -103,7 +111,7 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     updateProfile,
-  }), [token, user, loading, error]);
+  }), [token, user, loading, error, clearError, login, register, logout, updateProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

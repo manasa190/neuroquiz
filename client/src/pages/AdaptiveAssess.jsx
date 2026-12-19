@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { mixedQuestions } from "../assets/dataset/quiz-data.js";
 import api from "../lib/api";
 import jsPDF from "jspdf";
 import { useAuth } from "../context/AuthContext.jsx";
 import { Clock, BarChart3 } from "lucide-react";
+import { useStudyContext } from "../components/StudyToolsContext.jsx";
 
 // Adaptive progression configuration
 const ADAPTIVE_CONFIG = {
@@ -34,7 +35,45 @@ const AdaptiveAssess = () => {
   const [currentQuestionTime, setCurrentQuestionTime] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const [testEnded, setTestEnded] = useState(false);
+  useStudyContext({ mode: showResults ? "practice" : "assessment", question: showResults ? null : currentQuestion });
   const [submitted, setSubmitted] = useState(false);
+  const [postError, setPostError] = useState("");
+  const [savedId, setSavedId] = useState("");
+  const resultSubmissionStarted = useRef(false);
+
+  useEffect(() => {
+    if (!showResults || submitted || resultSubmissionStarted.current) return undefined;
+    resultSubmissionStarted.current = true;
+    let active = true;
+    const totalQuestions = questionHistory.length;
+    const correctAnswers = questionHistory.filter((question) => question.isCorrect).length;
+    const totalTime = questionHistory.reduce((sum, question) => sum + question.timeTaken, 0);
+    const averageTime = totalQuestions > 0 ? totalTime / totalQuestions : 0;
+
+    const postResult = async () => {
+      try {
+        const { data } = await api.post("/api/results", {
+          totalQuestions,
+          correct: correctAnswers,
+          wrong: Math.max(0, totalQuestions - correctAnswers),
+          avgTimeSec: Number((averageTime / 1000).toFixed(2)),
+          questions: questionHistory,
+        });
+        if (active) {
+          setSavedId(data?.result?._id || "");
+          setPostError("");
+        }
+      } catch (err) {
+        if (active) setPostError(err?.response?.data?.message || "Failed to save result");
+      } finally {
+        if (active) setSubmitted(true);
+      }
+    };
+    void postResult();
+    return () => {
+      active = false;
+    };
+  }, [showResults, submitted, questionHistory]);
 
   // Correct answers per difficulty (for adaptive stepping)
   const [correctTrack, setCorrectTrack] = useState({
@@ -202,39 +241,6 @@ const AdaptiveAssess = () => {
     const correctAnswers = questionHistory.filter((q) => q.isCorrect).length;
     const totalTime = questionHistory.reduce((sum, q) => sum + q.timeTaken, 0);
     const averageTime = totalQuestions > 0 ? totalTime / totalQuestions : 0;
-    const [postError, setPostError] = useState("");
-    const [savedId, setSavedId] = useState("");
-
-    useEffect(() => {
-      const postOnce = async () => {
-        if (submitted) return;
-        try {
-          const { data } = await api.post(
-            "https://quiz-mu-dun.vercel.app/api/results",
-            {
-              totalQuestions,
-              correct: correctAnswers,
-              wrong: Math.max(0, totalQuestions - correctAnswers),
-              avgTimeSec: Number((averageTime / 1000).toFixed(2)),
-              questions: questionHistory,
-            }
-          );
-          setSavedId(data?.result?._id || "");
-          setPostError("");
-        } catch (err) {
-          setPostError(err?.response?.data?.message || "Failed to save result");
-        } finally {
-          setSubmitted(true);
-        }
-      };
-      postOnce();
-    }, [
-      submitted,
-      totalQuestions,
-      correctAnswers,
-      averageTime,
-      questionHistory,
-    ]);
     const accuracy = (correctAnswers / totalQuestions) * 100;
 
     const difficultyStats = {

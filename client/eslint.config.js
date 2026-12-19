@@ -23,7 +23,21 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': ['error', {
+        varsIgnorePattern: '^[A-Z_]|^motion$',
+        argsIgnorePattern: '^Icon$',
+      }],
+    },
+  },
+  {
+    files: [
+      'src/components/FoundationQuest.jsx',
+      'src/components/StudyToolsContext.jsx',
+      'src/context/AuthContext.jsx',
+      'src/context/LevelContext.jsx',
+    ],
+    rules: {
+      'react-refresh/only-export-components': 'off',
     },
   },
 ])

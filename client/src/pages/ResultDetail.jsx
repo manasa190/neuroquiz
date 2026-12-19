@@ -3,19 +3,46 @@ import { useParams } from "react-router-dom";
 import api from "../lib/api";
 import jsPDF from "jspdf";
 import { useAuth } from "../context/AuthContext.jsx";
+import ResultSummaryCard from "../components/ResultSummaryCard.jsx";
 
 export default function ResultDetail() {
   const { id } = useParams();
   const { user } = useAuth();
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sumState, setSumState] = useState({ status: "idle", error: "" });
+
+  const generateSummary = async (force = false) => {
+    setSumState({ status: "summarising", error: "" });
+    try {
+      const { data } = await api.post(`/api/results/${id}/summary${force ? "?force=1" : ""}`);
+      setResult((r) => ({ ...r, summary: data.summary }));
+      setSumState({ status: "done", error: "" });
+    } catch (err) {
+      setSumState({
+        status: "error",
+        error: err?.response?.data?.message || "Could not generate the summary.",
+      });
+    }
+  };
+
+  const bySubject = useMemo(() => {
+    const map = {};
+    (result?.questions || []).forEach((q) => {
+      if (!q.subject) return;
+      map[q.subject] = map[q.subject] || { total: 0, correct: 0 };
+      map[q.subject].total += 1;
+      if (q.isCorrect) map[q.subject].correct += 1;
+    });
+    return Object.entries(map);
+  }, [result]);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const { data } = await api.get(`https://quiz-mu-dun.vercel.app/api/results/${id}`);
+        const { data } = await api.get(`/api/results/${id}`);
         setResult(data.result);
-      } catch (_) {
+      } catch {
         setResult(null);
       } finally {
         setLoading(false);
@@ -26,7 +53,8 @@ export default function ResultDetail() {
 
   const accuracy = useMemo(() => {
     if (!result) return 0;
-    return result.totalQuestions ? (result.correct / result.totalQuestions) * 100 : 0;
+    const attempted = result.totalQuestions - (result.unanswered || 0);
+    return attempted ? (result.correct / attempted) * 100 : 0;
   }, [result]);
 
   const fmt = (sec) => {
@@ -86,7 +114,7 @@ export default function ResultDetail() {
       const metrics = [
         { label: 'Total', value: String(result.totalQuestions), color: blue },
         { label: 'Correct', value: String(result.correct), color: green },
-        { label: 'Wrong', value: String(result.wrong), color: red },
+        { label: result.maxScore > 0 ? 'Net Score' : 'Wrong', value: result.maxScore > 0 ? `${result.score}/${result.maxScore}` : String(result.wrong), color: result.maxScore > 0 ? blue : red },
         { label: 'Avg Time', value: `${(result.avgTimeSec || 0).toFixed(2)}s`, color: orange },
       ];
       let x = 20;
@@ -116,7 +144,11 @@ export default function ResultDetail() {
       pdf.setFontSize(12);
       pdf.text(`Total Questions: ${result.totalQuestions}`, 40, y); y += 18;
       pdf.text(`Correct: ${result.correct}`, 40, y); y += 18;
-      pdf.text(`Wrong: ${result.wrong}`, 40, y); y += 18;
+      pdf.text(result.maxScore > 0 ? `Net Score: ${result.score}/${result.maxScore}` : `Wrong: ${result.wrong}`, 40, y); y += 18;
+      if (result.maxScore > 0) {
+        pdf.text(`Unanswered: ${result.unanswered || 0} · Marking: +2 / -2/3 / 0`, 40, y);
+        y += 18;
+      }
       pdf.text(`Average Time per Question: ${(result.avgTimeSec || 0).toFixed(2)}s`, 40, y); y += 28;
 
       // Questions section
@@ -124,7 +156,7 @@ export default function ResultDetail() {
       pdf.setTextColor(...blue);
       pdf.text("Question Review:", 40, y); y += 20;
       pdf.setFontSize(12);
-      (result.questions || []).forEach((q, idx) => {
+      (result.questions || []).forEach((q) => {
         const maxWidth = pageWidth - 80;
         const lineHeight = 14;
 
@@ -175,7 +207,10 @@ export default function ResultDetail() {
     <div className="min-h-screen bg-white">
       <div className="max-w-5xl mx-auto p-6">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold text-blue-900">Result Details</h1>
+          <div>
+            <h1 className="text-2xl font-bold text-blue-900">Result Details</h1>
+            {result.title ? <div className="text-sm text-blue-700">{result.title}</div> : null}
+          </div>
           <button onClick={downloadPdf} className="px-4 py-2 bg-blue-600 text-white rounded-lg">Download Report</button>
         </div>
 
@@ -202,33 +237,98 @@ export default function ResultDetail() {
               <div className="text-blue-900">Correct</div>
             </div>
             <div className="bg-red-50 p-4 rounded-xl text-center">
-              <div className="text-2xl font-bold text-red-600">{result.wrong}</div>
-              <div className="text-blue-900">Wrong</div>
+              <div className="text-2xl font-bold text-red-600">
+                {result.maxScore > 0 ? `${result.score}/${result.maxScore}` : result.wrong}
+              </div>
+              <div className="text-blue-900">{result.maxScore > 0 ? "Net score" : "Wrong"}</div>
             </div>
             <div className="bg-orange-50 p-4 rounded-xl text-center">
-              <div className="text-2xl font-bold text-orange-600">{fmt(result.avgTimeSec)}</div>
-              <div className="text-blue-900">Avg Time</div>
+              <div className="text-2xl font-bold text-orange-600">
+                {result.maxScore > 0 ? (result.unanswered || 0) : fmt(result.avgTimeSec)}
+              </div>
+              <div className="text-blue-900">{result.maxScore > 0 ? "Unanswered" : "Avg Time"}</div>
             </div>
           </div>
 
           <div className="bg-white border border-blue-100 rounded-xl p-4">
-            <div className="text-blue-900 font-semibold">Accuracy: {accuracy.toFixed(1)}%</div>
+            <div className="text-blue-900 font-semibold">
+              {result.maxScore > 0 ? "Attempt accuracy" : "Accuracy"}: {accuracy.toFixed(1)}%
+            </div>
+            {result.maxScore > 0 && (
+              <p className="mt-1 text-sm text-slate-600">+2 correct · −⅔ incorrect · 0 unanswered</p>
+            )}
           </div>
+
+          {/* Summary */}
+          {result.summary?.overview || sumState.status !== "idle" ? (
+            <ResultSummaryCard
+              summary={result.summary}
+              status={sumState.status === "idle" ? "done" : sumState.status}
+              error={sumState.error}
+              onRetry={() => generateSummary(false)}
+              onRegenerate={() => generateSummary(true)}
+            />
+          ) : (
+            <div className="bg-violet-50 border border-violet-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm text-violet-900">No performance summary yet for this test.</div>
+              <button
+                onClick={() => generateSummary(false)}
+                className="px-4 py-2 bg-violet-600 text-white rounded-lg font-semibold text-sm"
+              >
+                Generate summary
+              </button>
+            </div>
+          )}
+
+          {/* Subject-wise marks (UPSC) */}
+          {bySubject.length > 0 && (
+            <div className="bg-white border border-blue-100 rounded-xl p-4">
+              <h2 className="text-xl font-bold text-blue-900 mb-3">Subject-wise marks</h2>
+              <div className="space-y-3">
+                {bySubject.map(([subject, v]) => (
+                  <div key={subject}>
+                    <div className="flex justify-between text-sm text-blue-900">
+                      <span className="capitalize font-semibold">{subject}</span>
+                      <span>
+                        {v.correct}/{v.total} ({Math.round((v.correct / v.total) * 100)}%)
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2 mt-1">
+                      <div
+                        className="h-2 rounded-full bg-violet-500"
+                        style={{ width: `${(v.correct / v.total) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Questions */}
           <div className="bg-white border border-blue-100 rounded-xl p-4">
             <h2 className="text-xl font-bold text-blue-900 mb-4">Question Review</h2>
             <div className="space-y-3">
               {(result.questions || []).map((q, idx) => (
-                <div key={idx} className={`p-3 rounded-lg border ${q.isCorrect ? "border-green-300 bg-green-50" : "border-red-300 bg-red-50"}`}>
+                <div key={idx} className={`p-3 rounded-lg border ${q.isCorrect ? "border-green-300 bg-green-50" : q.selectedAnswer === "Not Answered" ? "border-slate-300 bg-slate-50" : "border-red-300 bg-red-50"}`}>
                   <div className="flex justify-between">
                     <div className="font-semibold text-blue-900">Q{q.questionNumber}</div>
-                    <div className={`font-semibold ${q.isCorrect ? "text-green-600" : "text-red-600"}`}>{q.isCorrect ? "Correct" : "Wrong"}</div>
+                    <div className={`font-semibold ${q.isCorrect ? "text-green-600" : q.selectedAnswer === "Not Answered" ? "text-slate-500" : "text-red-600"}`}>
+                      {q.isCorrect ? "Correct" : q.selectedAnswer === "Not Answered" ? "Unanswered" : "Wrong"}
+                    </div>
                   </div>
                   <div className="text-blue-800 mt-1">{q.question}</div>
                   <div className="text-sm text-blue-700 mt-1">Your answer: <span className={q.isCorrect ? "text-green-700" : "text-red-700"}>{q.selectedAnswer}</span></div>
                   {!q.isCorrect && (
                     <div className="text-sm text-blue-700">Correct answer: <span className="text-green-700">{q.correctAnswer}</span></div>
+                  )}
+                  {q.explanation && <div className="mt-2 text-sm leading-relaxed text-slate-600">{q.explanation}</div>}
+                  {q.sourceLabel && q.sourceUrl && (
+                    <a href={q.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-medium text-blue-700 underline underline-offset-2">
+                      {q.sourceDate
+                        ? `Source · ${q.sourceDate} · ${q.sourceLabel}`
+                        : `Suggested subject source: ${q.sourceLabel}`}
+                    </a>
                   )}
                 </div>
               ))}
